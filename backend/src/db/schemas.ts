@@ -150,3 +150,20 @@ export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
 export const customersRelations = relations(customers, ({ many }) => ({
     cases: many(cases),
 }));
+
+// SARs Table (From ML Engine)
+export const sars = pgTable("sars", {
+    id: uuid("id").primaryKey().defaultRandom(),
+    caseId: text("case_id"), // from case_metadata.case_id
+    caseMetadata: jsonb("case_metadata"),
+    subjectProfile: jsonb("subject_profile"),
+    transactionSummary: jsonb("transaction_summary"),
+    suspiciousTransactions: jsonb("suspicious_transactions").default([]),
+    regulatoryMapping: jsonb("regulatory_mapping").default([]),
+    riskIndicators: jsonb("risk_indicators").default([]),
+    evidenceSummary: jsonb("evidence_summary"),
+    narrativeGeneration: jsonb("narrative_generation"),
+    debugContext: jsonb("debug_context"),
+    hallucinationValidation: jsonb("hallucination_validation"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+});

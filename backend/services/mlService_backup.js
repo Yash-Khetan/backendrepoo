@@ -2,7 +2,7 @@ import { db } from "../middlewares/dbconfig.js";
 import { auditLogs } from "../src/db/schemas.ts";
 import { eq } from "drizzle-orm";
 
-const ML_BASE_URL = process.env.ML_API_BASE_URL || "https://sar-generator.onrender.com";
+const ML_BASE_URL = process.env.ML_API_BASE_URL;
 const DEFAULT_TIMEOUT_MS = 15000;
 const MAX_RETRIES = 3;
 
@@ -41,27 +41,27 @@ const safeParseJSON = async (response) => {
 export const transformToML = (input) => {
   const transactions = Array.isArray(input.transactions)
     ? input.transactions.map((transaction) => ({
-        id: transaction.displayId || transaction.externalTxId || transaction.id,
-        amount: Number(transaction.amount) || 0,
-        currency: transaction.currency || "USD",
-        timestamp: transaction.timestamp || transaction.date || new Date().toISOString(),
-        category: transaction.category || null,
-        isFlagged: Boolean(transaction.isFlagged),
-        sender: {
-          name: transaction.senderDetails?.name || transaction.senderDetails?.accountName || null,
-          account: transaction.senderDetails?.account || transaction.senderDetails?.accountNumber || null,
-          customerId: transaction.senderDetails?.customerId || null,
-          location: transaction.senderDetails?.location || transaction.senderDetails?.country || null,
-          raw: transaction.senderDetails || {},
-        },
-        receiver: {
-          name: transaction.receiverDetails?.name || transaction.receiverDetails?.accountName || null,
-          account: transaction.receiverDetails?.account || transaction.receiverDetails?.accountNumber || null,
-          customerId: transaction.receiverDetails?.customerId || null,
-          location: transaction.receiverDetails?.location || transaction.receiverDetails?.country || null,
-          raw: transaction.receiverDetails || {},
-        },
-      }))
+      id: transaction.displayId || transaction.externalTxId || transaction.id,
+      amount: Number(transaction.amount) || 0,
+      currency: transaction.currency || "USD",
+      timestamp: transaction.timestamp || transaction.date || new Date().toISOString(),
+      category: transaction.category || null,
+      isFlagged: Boolean(transaction.isFlagged),
+      sender: {
+        name: transaction.senderDetails?.name || transaction.senderDetails?.accountName || null,
+        account: transaction.senderDetails?.account || transaction.senderDetails?.accountNumber || null,
+        customerId: transaction.senderDetails?.customerId || null,
+        location: transaction.senderDetails?.location || transaction.senderDetails?.country || null,
+        raw: transaction.senderDetails || {},
+      },
+      receiver: {
+        name: transaction.receiverDetails?.name || transaction.receiverDetails?.accountName || null,
+        account: transaction.receiverDetails?.account || transaction.receiverDetails?.accountNumber || null,
+        customerId: transaction.receiverDetails?.customerId || null,
+        location: transaction.receiverDetails?.location || transaction.receiverDetails?.country || null,
+        raw: transaction.receiverDetails || {},
+      },
+    }))
     : [];
 
   const mlPayload = {

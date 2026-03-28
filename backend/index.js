@@ -8,10 +8,11 @@ dotenv.config();
 
 // Route imports
 import caseRoutes from "./routes/caseRoutes.js";
-import ingestionRoutes from "./routes/ingestionRoutes.js";
+// import ingestionRoutes from "./routes/ingestionRoutes.js";
 import sarRoutes from "./routes/sarRoutes.js";
 import referenceRoutes from "./routes/referenceRoutes.js";
 import intelligenceRoutes from "./routes/intelligenceRoutes.js";
+import generatedSarRoutes from "./routes/generatedSarRoutes.js";
 import { getInitialData } from "./controllers/InitController.js";
 
 // Socket.IO
@@ -47,11 +48,12 @@ app.get("/health", (req, res) =>
 
 // ─── API Routes ─────────────────────────────────────
 app.get("/api/init", getInitialData);            // Single startup call
-app.use("/api/ingest", ingestionRoutes);
+// app.use("/api/ingest", ingestionRoutes);
 app.use("/api/cases", caseRoutes);
 app.use("/api/sar", sarRoutes);                  // SAR generation engine
 app.use("/api/reference", referenceRoutes);      // Regulatory rules & typologies
 app.use("/api", intelligenceRoutes);
+app.use("/api/generated-sars", generatedSarRoutes); // New ML webhook + Frontend Fetch
 
 // ─── Socket.IO ─────────────────────────────────────
 io.on("connection", (socket) => {
