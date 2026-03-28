@@ -18,6 +18,20 @@ export const riskLevelEnum = pgEnum("risk_level", [
     "LOW", "MEDIUM", "HIGH", "CRITICAL"
 ]);
 
+export const userRoleEnum = pgEnum("user_role", [
+    "JR_ANALYST", "SR_ANALYST", "ADMIN"
+]);
+
+// Users Table (RBAC)
+export const users = pgTable("users", {
+    id: uuid("id").primaryKey().defaultRandom(),
+    username: text("username").unique().notNull(),
+    passwordHash: text("password_hash").notNull(),
+    salt: text("salt").notNull(),
+    role: userRoleEnum("role").default("JR_ANALYST").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Case Table
 export const cases = pgTable("cases", {
     id: uuid("id").primaryKey().defaultRandom(),
