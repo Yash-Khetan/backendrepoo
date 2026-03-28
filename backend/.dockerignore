@@ -1,0 +1,9 @@
+node_modules
+.env
+.git
+.gitignore
+*.log
+backend2
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
