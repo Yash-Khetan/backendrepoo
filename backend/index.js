@@ -74,5 +74,4 @@ httpServer.listen(PORT, () => {
     console.log(`   GET  /api/reference  — Regulatory rules & typologies`);
 });
 
-// Start background worker
-import "./worker.js";
+// worker removed
