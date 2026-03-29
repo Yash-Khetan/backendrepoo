@@ -10,6 +10,9 @@ import session from "express-session";
 // Route imports
 import authRoutes from "./routes/authRoutes.js";
 import generatedSarRoutes from "./routes/generatedSarRoutes.js";
+import evidenceRoutes from "./routes/evidenceRoutes.js";
+
+import rateLimit from "express-rate-limit"; // Security: Rate Limiting
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -31,6 +34,18 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "100mb" }));
 app.use(helmet());
+
+// ─── API Rate Limiting (Anti-Scraping / DDoS) ───────
+const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes window
+    max: 100, // strictly limit each IP to 100 requests per window
+    standardHeaders: true, // Send rate limit info in Ratelimit headers
+    legacyHeaders: false, // Disable X-RateLimit
+    message: { error: "Security Alert: Too many requests from this IP. To prevent unauthorized data scraping, please wait 15 minutes." }
+});
+
+// Apply rate limiting specifically to all /api endpoints
+app.use("/api", apiLimiter);
 
 // ─── Secure Session Management (OWASP Compliant) ────
 app.use(session({
@@ -57,6 +72,7 @@ app.get("/health", (req, res) =>
 // ─── API Routes ─────────────────────────────────────
 app.use("/api/auth", authRoutes);                // Auth & Sessions
 app.use("/api/generated-sars", generatedSarRoutes); // New ML webhook + Frontend Fetch
+app.use("/api/evidence", evidenceRoutes);        // Secure Evidence Orchestration
 
 // ─── Server Start ───────────────────────────────────
 app.listen(PORT, () => {
