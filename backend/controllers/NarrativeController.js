@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 // redis imports
 import { Queue } from 'bullmq';
 import { redisConnection } from '../middlewares/redis.js';
+import { logAudit } from '../services/auditService.js';
 
 const narrativeQueue = new Queue('narrative-generation', { connection: redisConnection });
 
@@ -40,6 +41,14 @@ export const generateNarrative = async (req, res) => {
                 removeOnComplete: true, // Clean up Redis memory
             }
         );
+
+        await logAudit({
+          caseId: id,
+          action: "NARRATIVE_QUEUED",
+          actor: "SYSTEM",
+          details: "Queued SAR narrative generation through the ML orchestration layer.",
+          payload: { jobId: job.id },
+        });
 
 
         // 3. ASSEMBLE THE CONTEXT (The "Prompt")

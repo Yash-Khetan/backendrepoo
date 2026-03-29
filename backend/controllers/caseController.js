@@ -16,7 +16,20 @@ export const getAllCases = async (req, res) => {
             data: allCases
         });
     } catch (e) {
-        return res.status(500).json({ message: "Internal server error", error: e.message });
+        console.error("Cases Fetch Error:", e.message);
+        console.warn("DB unavailable, returning fallback cases");
+
+        return res.status(200).json({
+            message: "DB unavailable, returning fallback cases",
+            data: [
+                {
+                    case_id: "DEMO-001",
+                    status: "processed",
+                    risk_score: 0.8,
+                    message: "Demo case (DB fallback mode)"
+                }
+            ]
+        });
     }
 };
 

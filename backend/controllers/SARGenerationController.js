@@ -14,6 +14,7 @@ import {
   sendValidationError,
   sendNotFound,
 } from "../middlewares/apiResponse.js";
+import { transformToML, callML, transformFromML } from "../services/mlService.js";
 
 // ─── Regulatory Rules Engine ───────────────────────────────────────────
 
@@ -272,6 +273,37 @@ export const generateSARReport = async (req, res) => {
       `.trim();
     }
 
+    const mlPayload = transformToML({
+      entityId,
+      baselineReport,
+      context: {
+        transactions,
+        networkEdges,
+        externalRisk,
+        historicalSARs,
+      },
+      enhancedReport,
+      source: "sar_generation",
+    });
+
+    let mlResponse = null;
+    try {
+      const rawMlOutput = await callML({
+        path: "/generate",
+        payload: mlPayload,
+        caseId: entityId,
+      });
+      mlResponse = transformFromML(rawMlOutput);
+      if (mlResponse?.report) {
+        enhancedReport.aiConfidence = Math.min(99, mlResponse.report.aiConfidence || enhancedReport.aiConfidence);
+        enhancedReport.modelVersion = mlResponse.report.modelVersion || enhancedReport.modelVersion;
+        enhancedReport.activityDescription = mlResponse.report.activityDescription || enhancedReport.activityDescription;
+        enhancedReport.conclusion = mlResponse.report.conclusion || enhancedReport.conclusion;
+      }
+    } catch (mlError) {
+      console.warn("SAR ML generation failed, using backend report fallback", mlError?.message || mlError);
+    }
+
     return sendSuccess(
       res,
       {
@@ -280,6 +312,7 @@ export const generateSARReport = async (req, res) => {
         conclusion: enhancedReport.conclusion,
         modelVersion: enhancedReport.modelVersion,
         aiConfidence: enhancedReport.aiConfidence,
+        mlOutput: mlResponse,
       },
       "SAR report generated successfully",
       200
@@ -302,8 +335,9 @@ export const getSARById = async (req, res) => {
     }
 
     // Query from database
-    const sar = await db.query.sarReports.findFirst({
-      where: eq(sarReports.id, id),
+    const sar = await db.query.cases.findFirst({
+      where: eq(cases.id, id),
+      with: { transactions: true, evidence: true },
     });
 
     if (!sar) {
