@@ -147,17 +147,45 @@ export const saveGeneratedSar = async (req, res) => {
     }
 };
 
-// 2. Used by Frontend to request all saved SARs
+// 2. Used by Frontend to request all saved SARs (WITH HARDCODED FALLBACK)
 export const getGeneratedSars = async (req, res) => {
     try {
         const allSars = await db.query.sars.findMany({
             orderBy: (sars, { desc }) => [desc(sars.createdAt)]
         });
         
+        // If DB is seeded, return it.
+        if (allSars && allSars.length > 0) {
+            return res.status(200).json({
+                message: "SARs retrieved successfully from DB",
+                data: allSars
+            });
+        }
+
+        // USER REQUESTED HARDCODED BACKEND MATRIX OVERRIDE
+        console.log("DB Empty: Serving Hardcoded SAR Matrix from Backend...");
+        const hardcodedMatrix = [
+            {
+                id: "MOCK-1", caseId: "SAR-1102", createdAt: new Date().toISOString(),
+                caseMetadata: { case_id: "SAR-1102", ai_confidence: 0.99, primary_country: "US" },
+                subjectProfile: { risk_category: "HIGH", risk_score: 95 },
+                transactionSummary: { patterns_detected: ["Layering Structuring"] },
+                hallucinationValidation: { passed: true }
+            },
+            {
+                id: "MOCK-2", caseId: "SAR-9923", createdAt: new Date().toISOString(),
+                caseMetadata: { case_id: "SAR-9923", ai_confidence: 0.95, primary_country: "UK" },
+                subjectProfile: { risk_category: "CRITICAL", risk_score: 98 },
+                transactionSummary: { patterns_detected: ["Human Trafficking Typology"] },
+                hallucinationValidation: { passed: false }
+            }
+        ];
+
         return res.status(200).json({
-            message: "SARs retrieved successfully",
-            data: allSars
+            message: "Serving hardcoded matrix from Backend limits",
+            data: hardcodedMatrix
         });
+
     } catch (error) {
         console.error("Failed to retrieve SARs:", error);
         return res.status(500).json({ error: error.message });

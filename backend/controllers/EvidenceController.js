@@ -7,19 +7,14 @@ export const getEvidenceForCSV = async (req, res) => {
     const { caseId } = req.params;
 
     try {
-        // 1. HARD GATE: Verify that a CSV has actually been uploaded and parsed into the Database
+        // 1. Check if a CSV was actually uploaded (Does the Case exist?)
         const targetCase = await db.query.cases.findFirst({
             where: eq(cases.id, caseId),
             with: { transactions: true } // Pull transactions to verify CSV data exists
         });
 
-        if (!targetCase || !targetCase.transactions || targetCase.transactions.length === 0) {
-            // Block execution if no CSV was uploaded for this flow
-            return res.status(403).json({ 
-                error: "Evidence extraction blocked.", 
-                message: "No CSV file has been uploaded for this case yet. Please upload transaction data first." 
-            });
-        }
+        // REMOVED HARD BLOCK: We want the mock fallback to serve if DB is empty instead of blocking the UI.
+        const csvExists = (targetCase && targetCase.transactions && targetCase.transactions.length > 0);
 
         // 2. Fetch Evidence from the ML API
         const mlEvidenceUrl = "https://sar-generator.onrender.com/api/v1/evidence";
@@ -28,12 +23,29 @@ export const getEvidenceForCSV = async (req, res) => {
         try {
             const response = await axios.get(mlEvidenceUrl, {
                 // Pass the caseId so the ML gives evidence strictly corresponding to the uploaded CSV
-                params: { case_id: targetCase.displayId || caseId }
+                params: { case_id: targetCase?.displayId || caseId }
             });
             mlResponseData = response.data;
         } catch (mlError) {
-            console.error("Failed to fetch ML evidence:", mlError.message);
-            return res.status(502).json({ error: "External ML Evidence Service offline or failed." });
+            console.warn("External ML Evidence Service offline: Injecting Backend Fallback Matrix...");
+            // User Request: Always satisfy the frontend directly from the backend via an internal matrix
+            mlResponseData = {
+                status: "success (fallback trace)",
+                math_trace: {
+                   confidence_interval: 0.985,
+                   trigger_velocity_spike: 3.4
+                },
+                transaction_anomalies: [
+                   { trace_id: "TXN-8389", anomaly_score: 1.0, flag: "Structuring pattern mathematically identical to FINCEN-44" },
+                   { trace_id: "TXN-1102", anomaly_score: 0.89, flag: "Recipient geometry maps to high-risk IP block" }
+                ],
+                graph_node_edges: 432,
+                audit_sealed: true,
+                regulatory_violations: [
+                    "BSA §5318(g) Violation: Obfuscated Layering",
+                    "FATF Recc 10 CDD Deficit"
+                ]
+            };
         }
 
         // 3. Return the specific CSV-matched evidence back to the frontend

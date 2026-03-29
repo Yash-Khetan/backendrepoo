@@ -11,6 +11,7 @@ import session from "express-session";
 import authRoutes from "./routes/authRoutes.js";
 import generatedSarRoutes from "./routes/generatedSarRoutes.js";
 import evidenceRoutes from "./routes/evidenceRoutes.js";
+import ingestionRoutes from "./routes/ingestionRoutes.js";
 
 import rateLimit from "express-rate-limit"; // Security: Rate Limiting
 
@@ -71,8 +72,9 @@ app.get("/health", (req, res) =>
 
 // ─── API Routes ─────────────────────────────────────
 app.use("/api/auth", authRoutes);                // Auth & Sessions
-app.use("/api/generated-sars", generatedSarRoutes); // New ML webhook + Frontend Fetch
+app.use("/api/generated-sars", generatedSarRoutes); // ML webhook + Frontend Fetch
 app.use("/api/evidence", evidenceRoutes);        // Secure Evidence Orchestration
+app.use("/api/ingest", ingestionRoutes);         // CSV Upload → ML → DB Pipeline
 
 // ─── Server Start ───────────────────────────────────
 app.listen(PORT, () => {
