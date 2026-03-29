@@ -37,7 +37,7 @@ export const cases = pgTable("cases", {
     id: uuid("id").primaryKey().defaultRandom(),
     status: caseStatusEnum("status").default("INGESTED").notNull(),
     displayId: text("display_id").unique(),  // "SAR-0001" for frontend display
-    riskScore: decimal("risk_score", { precision: 3, scale: 2 }),
+    riskScore: decimal("risk_score", { precision: 5, scale: 2 }),
     riskLevel: riskLevelEnum("risk_level").default("LOW"),
     mlInsights: jsonb("ml_insights"),
 

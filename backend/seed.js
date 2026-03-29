@@ -1,60 +1,101 @@
 import { db } from "./middlewares/dbconfig.js";
-import { cases, transactions, sars, customers } from "./src/db/schemas.js"; // or .ts if your setup requires it. We'll rely on tsx runtime.
+import { cases, transactions, sars, customers, users } from "./src/db/schemas.ts";
+import crypto from "crypto";
 import { sql } from "drizzle-orm";
+
+// Helper to securely generate password hashes (matching authController)
+const generatePasswordHash = (password) => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.pbkdf2Sync(password, salt, 1000, 32, 'sha256').toString('hex');
+    return { salt, hash };
+};
 
 const runSeed = async () => {
     console.log("🌱 Starting Database Seed Injection...");
 
     try {
-        // --- 1. Seed 5 Mock Customers ---
+        // --- 0. Clear Existing Data (Optional but recommended for a clean demo) ---
+        console.log("Cleaning old data...");
+        await db.delete(sars);
+        await db.delete(transactions);
+        await db.delete(cases);
+        await db.delete(customers);
+        await db.delete(users);
+
+        // --- 1. Seed Users (RBAC setup) ---
+        console.log("Injecting RBAC Users...");
+        const existingUsers = await db.query.users.findFirst();
+        if (!existingUsers) {
+            const jrAuth = generatePasswordHash("SecurePass123!");
+            const srAuth = generatePasswordHash("SecurePass123!");
+            const adminAuth = generatePasswordHash("AdminPass123!");
+
+            await db.insert(users).values([
+                { username: "jr_analyst", role: "JR_ANALYST", salt: jrAuth.salt, passwordHash: jrAuth.hash },
+                { username: "sr_analyst", role: "SR_ANALYST", salt: srAuth.salt, passwordHash: srAuth.hash },
+                { username: "admin", role: "ADMIN", salt: adminAuth.salt, passwordHash: adminAuth.hash }
+            ]);
+            console.log("✅ Users seeded.");
+        } else {
+            console.log("⏩ Users already exist, skipping.");
+        }
+
+        // --- 2. Seed 5 Mock Customers ---
         console.log("Injecting 5 Dummy Customers...");
-        const customerData = Array.from({ length: 5 }).map((_, i) => ({
-            displayId: `CUST-DEMO-00${i + 1}`,
-            name: ["Yash Khetan", "Nishant Singh", "John Doe", "Jane Smith", "Global Cartel LLC"][i],
-            riskRating: i === 4 ? "critical" : "high",
-            kycStatus: "verified",
-            country: ["IN", "UK", "US", "CH", "RU"][i]
-        }));
+        const customerData = [
+            { displayId: "CUST-DEMO-001", name: "Yash Khetan", riskRating: "low", kycStatus: "verified", country: "IN" },
+            { displayId: "CUST-DEMO-002", name: "Nishant Singh", riskRating: "medium", kycStatus: "verified", country: "UK" },
+            { displayId: "CUST-DEMO-003", name: "John Doe", riskRating: "high", kycStatus: "verified", country: "US" },
+            { displayId: "CUST-DEMO-004", name: "Jane Smith", riskRating: "high", kycStatus: "verified", country: "CH" },
+            { displayId: "CUST-DEMO-005", name: "Global Cartel LLC", riskRating: "critical", kycStatus: "pending", country: "RU" }
+        ];
         const insertedCustomers = await db.insert(customers).values(customerData).returning({ id: customers.id });
 
-        // --- 2. Seed 5 Active Cases ---
-        console.log("Injecting 5 active Cases...");
+        // --- 3. Seed 5 Active Cases ---
+        console.log("Injecting 5 Active Cases...");
         const caseData = insertedCustomers.map((cust, i) => ({
-            displayId: `SAR-${Math.floor(1000 + Math.random() * 9000)}`,
-            status: i % 2 === 0 ? "IN_REVIEW" : "FLAGGED", // Mixed queue statuses for the React UI
-            riskLevel: i === 4 ? "CRITICAL" : "HIGH",
+            displayId: `SAR-100${i + 1}`,
+            status: i % 2 === 0 ? "IN_REVIEW" : "FLAGGED",
+            riskLevel: i === 4 ? "CRITICAL" : i > 2 ? "HIGH" : "MEDIUM",
+            riskScore: (80 + i * 4).toFixed(2),
             jurisdiction: "Global/Other",
             customerId: cust.id,
-            pipelineStatus: { ingestion: "completed", enrichment: "completed", ml_analysis: "completed", narrative_gen: "completed" }
+            pipelineStatus: { ingestion: "completed", enrichment: "completed", ml_analysis: "completed", narrative_gen: "completed" },
+            complianceChecklist: {
+                identity_verified: true,
+                linked_tx_verified: true,
+                narrative_confirmed: i % 2 === 0,
+                evidence_attached: true
+            }
         }));
         const insertedCases = await db.insert(cases).values(caseData).returning({ id: cases.id });
 
-        // --- 3. Seed 5 Transactions per Case (Making the Evidence API work!) ---
-        console.log("Injecting Transactions to satisfy the CSV Evidence check...");
+        // --- 4. Seed Transactions per Case ---
+        console.log("Injecting Transactions for evidence verification...");
         const txData = [];
-        insertedCases.forEach((c) => {
+        insertedCases.forEach((c, caseIndex) => {
             for (let i = 0; i < 5; i++) {
                 txData.push({
-                    displayId: `TXN-${Math.floor(100000 + Math.random() * 900000)}`,
+                    displayId: `TXN-${caseIndex}${i}0001`,
                     caseId: c.id,
-                    externalTxId: `EXT-${Date.now()}-${i}`,
+                    externalTxId: `EXT-${Date.now()}-${caseIndex}-${i}`,
                     amount: (Math.random() * 90000 + 10000).toFixed(2),
                     currency: "USD",
                     timestamp: new Date(),
-                    senderDetails: { name: "Sender Corp", acc_id: "ACC-111" },
-                    receiverDetails: { name: "Receiver Corp", acc_id: "ACC-222" },
-                    isFlagged: i === 0 // Force at least one flag per case
+                    senderDetails: { name: "Sender Corp", acc_id: "ACC-SRC-111" },
+                    receiverDetails: { name: "Receiver Corp", acc_id: "ACC-REC-222" },
+                    isFlagged: i === 0 
                 });
             }
         });
         await db.insert(transactions).values(txData);
 
-        // --- 4. Seed 5 Completely Formatted ML SAR Responses ---
+        // --- 5. Seed ML SAR Reports ---
         console.log("Injecting 5 AI-Generated SAR JSON Payloads...");
         const sarsData = insertedCases.map((c, i) => ({
-            caseId: c.id, 
+            caseId: `SAR-100${i + 1}`, // linking via display ID logic for easier lookup
             caseMetadata: {
-                case_id: c.id,
+                case_id: `SAR-100${i + 1}`,
                 date_generated: new Date().toISOString().split("T")[0],
                 reporting_unit: "AML Compliance",
                 primary_country: "IN",
@@ -73,18 +114,18 @@ const runSeed = async () => {
                 patterns_detected: ["Rapid Movement"]
             },
             narrativeGeneration: {
-                suspicious_activity_description: `Here is the official narrative. The subject was detected moving roughly $450,000 across multiple borders rapidly exactly matching FinCEN Typology patterns. The LLM confirms this is a severe alert.`,
-                conclusion: `Case assessed as HIGH risk.`
+                suspicious_activity_description: `Official Narrative: The system detected multiple suspicious transactions totaling $450,000 for Case SAR-100${i + 1}. Patterns match Layering and Structuring typologies.`,
+                conclusion: `Case assessed as HIGH risk. Recommended for immediate filing.`
             },
             hallucinationValidation: {
                 passed: true,
-                hallucination_risk: 0.1,
-                checks: [{ check: "dollar_amounts", passed: true }]
+                hallucination_risk: 0.05,
+                checks: [{ check: "dollar_amounts", passed: true }, { check: "account_ids", passed: true }]
             }
         }));
         await db.insert(sars).values(sarsData);
 
-        console.log("✅ Seed complete! Your Dashboard + Evidence API will now have 5 perfect entries.");
+        console.log("✅ Seed complete! Your Dashboard, RBAC, and Evidence API are now fully functional.");
         process.exit(0);
 
     } catch (error) {
